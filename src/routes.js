@@ -137,10 +137,26 @@ function sendJson(res, status, body) {
  * Register the routes on the harness web server.
  * @returns a disposer function (or a no-op when the server lacks `register`).
  */
-export function registerAgentflowRoutes(webServer, flow, { base = BASE } = {}) {
+export function registerAgentflowRoutes(webServer, flow, { base = BASE, connection = null } = {}) {
   if (!webServer || typeof webServer.register !== 'function') return () => {};
 
+  /**
+   * The same Host/Origin fence and browser-authentication gate the built-in
+   * routes use. Without it any page open in the browser could read run artifacts
+   * through these routes; with it an unauthenticated cross-site caller gets
+   * 401/403 before the URL is even parsed.
+   */
+  const rejectUntrusted = (req, res) => {
+    const rejection = typeof connection?.requestRejection === 'function' ? connection.requestRejection(req) : undefined;
+    if (rejection === undefined || rejection === null) return false;
+    res.statusCode = rejection;
+    res.end();
+    return true;
+  };
+
   const handler = async (req, res) => {
+    if (rejectUntrusted(req, res)) return;
+
     const method = (req.method || 'GET').toUpperCase();
     if (method !== 'GET' && method !== 'HEAD') {
       res.statusCode = 405;
