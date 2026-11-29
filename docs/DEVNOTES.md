@@ -271,6 +271,31 @@ result: { ok: true, steps: { inventory: null, review: [], verify: [], report: nu
 五轮之后的判断：**这已经不是"再跑一轮就能归零"的阶段了**——目录、文件锁、并发读写这类系统级边界，每修一处都会把风险推到相邻的
 时间窗口。项目该停在"已知边界写清楚、核心路径有回归"这里：55 个断言、三次真入口成功运行（6/8/8 agent）、零未处理的生产路径。
 
+## 22. 目录评审抓到一条真安全问题：路由没有宿主准入校验
+
+PR #19305 合并时，维护者在条目描述里补了一句披露：
+
+> Its HTTP routes have no DSH access check, so a web page open in your browser could call them.
+
+这是真的：`src/routes.js` 直接把路由挂到 `webServer` 上，任何网页都能通过浏览器请求 `/agentflow/runs`
+读到运行产物。DSH 内置路由的做法（读 `@deepseek-ai/dsh-host-open-in-app` 的源码确认）是：
+
+```js
+const rejection = ctx.connection.requestRejection(req);
+if (rejection !== undefined) { res.statusCode = rejection; res.end(); return; }
+```
+
+`requestRejection` 内部先过 Host/Origin 围栏（`isTrusted`），再要求已鉴权的 live Peer（登录 cookie 或 API token）：
+不可信来源 403，未认证 401。
+
+修法：`inject` 增加 `connection`；`registerAgentflowRoutes(webServer, flow, { connection })` 在**解析 URL 之前**
+先调用 `rejection`；没有 `connection` 的构建（理论上不会走到，`engines.dsh` 已限定）保持旧行为并在 marker 记
+`accessGate: false`。新增 3 条用例：403 短路、认证放行、无 connection 时仍工作。
+
+教训：插件市场的评审确实会读源码——这条不是格式问题，是真实的 CSRF/信息泄露面。也说明"路由只读"不等于"安全"。
+
+
+
 
 
 
