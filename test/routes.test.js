@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { registerAgentflowRoutes } from '../src/routes.js';
 
-function harness(flow) {
+function harness(flow, connection = null) {
   let registration = null;
   const webServer = {
     register(options) {
@@ -13,7 +13,7 @@ function harness(flow) {
       };
     },
   };
-  const dispose = registerAgentflowRoutes(webServer, flow);
+  const dispose = registerAgentflowRoutes(webServer, flow, { connection });
   return { dispose, get registration() { return registration; } };
 }
 
@@ -108,6 +108,26 @@ test('the standalone panel page is served as HTML', async () => {
   assert.match(res.headers['content-type'], /text\/html/);
   assert.match(res.body, /AgentFlow 运行面板/);
   assert.match(res.body, /\/agentflow\/runs/);
+});
+
+test('an unauthenticated request is rejected before the route runs', async () => {
+  const { registration } = harness(FLOW, { requestRejection: () => 403 });
+  const res = await call(registration, 'GET', '/agentflow/runs');
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body, '');
+});
+
+test('an admitted request still reaches the route', async () => {
+  const { registration } = harness(FLOW, { requestRejection: () => undefined });
+  const res = await call(registration, 'GET', '/agentflow/runs');
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().runs[0].runId, 'run_00000001');
+});
+
+test('without a connection service the routes keep working (older hosts)', async () => {
+  const { registration } = harness(FLOW);
+  const res = await call(registration, 'GET', '/agentflow/runs');
+  assert.equal(res.statusCode, 200);
 });
 
 test('dispose removes the registration', () => {
