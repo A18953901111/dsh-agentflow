@@ -1,6 +1,6 @@
 {
   "name": "dsh-agentflow",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Declarative multi-agent workflow engine for DeepSeek Harness: YAML templates, hard agent budgets, verified citation anchors, run artifacts and a sidebar run panel.",
   "license": "MIT",
   "type": "module",

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.2 — 2026-11-29
+
+- HTTP 路由接入宿主准入校验：`inject` 增加 `connection`，每个请求先调 `connection.requestRejection(req)`，
+  未认证的跨站请求得到 401/403（修复插件目录评审指出的安全披露）
+- 新增 3 条路由用例（403 短路 / 认证放行 / 无 connection 时降级）
+
+## 0.7.1 — 2026-11-27
+
+- `package.json` 补 `repository` / `homepage` / `bugs`；README 加 GitHub 徽章
+
 ## 0.7.0 — 2026-11-26
 
 - 包名从 `agentflow` 改为 **`dsh-agentflow`**（npm 以与 `agent-flow` 过于相似拒收 `agentflow`），插件行 id 仍为 `agentflow`
